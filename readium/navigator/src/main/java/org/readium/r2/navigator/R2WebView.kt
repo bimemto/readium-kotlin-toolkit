@@ -33,6 +33,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -772,14 +773,19 @@ internal class R2WebView(context: Context, attrs: AttributeSet) : R2BasicWebView
                     if (mDispatchIntercepting) return true
                     val xDiff = abs(ev.x - mDispatchStartX)
                     val yDiff = abs(ev.y - mDispatchStartY)
-                    // Use half the touch slop so we cancel much earlier than the scroll threshold
-                    if (xDiff > yDiff && xDiff > mTouchSlop / 2f) {
+                    // mTouchSlop is the *paging* slop (2x the standard one), so Chromium starts
+                    // scrolling at mTouchSlop / 2. Cancel below that, in any direction: a
+                    // diagonal drag scrolls the columns sideways too, and paginated mode has
+                    // no legitimate vertical scroll.
+                    if (hypot(xDiff, yDiff) > mTouchSlop * 0.375f) {
                         mDispatchIntercepting = true
                         // Send cancel so JS and native WebView tear down any pending gesture
                         val cancel = MotionEvent.obtain(ev)
                         cancel.action = MotionEvent.ACTION_CANCEL
                         super.dispatchTouchEvent(cancel)
                         cancel.recycle()
+                        // Safety net: if the page drifted anyway, put it back.
+                        scrollToItem(mCurItem, false, 0, false)
                         return true
                     }
                 }
