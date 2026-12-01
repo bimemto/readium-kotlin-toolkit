@@ -1081,10 +1081,10 @@ public class EpubNavigatorFragment internal constructor(
         val webView = currentReflowablePageFragment?.webView ?: return false
         val canScrollWithinResource = when (settings.value.readingProgression) {
             ReadingProgression.LTR ->
-                webView.canScrollHorizontally(if (forward) 1 else -1)
+                webView.canScrollPage(if (forward) 1 else -1)
 
             ReadingProgression.RTL ->
-                webView.canScrollHorizontally(if (forward) -1 else 1)
+                webView.canScrollPage(if (forward) -1 else 1)
         }
 
         if (canScrollWithinResource) return true

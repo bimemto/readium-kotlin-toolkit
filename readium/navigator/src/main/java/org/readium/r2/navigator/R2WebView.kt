@@ -366,6 +366,17 @@ internal class R2WebView(context: Context, attrs: AttributeSet) : R2BasicWebView
             // The client width is used in divisions, so it's only valid when above 0.
             .takeIf { it > 0 }
 
+    /**
+     * [canScrollHorizontally] in whole pages. scrollX and the scroll range are not exact
+     * multiples of the page width, so the pixel check can report a page past the last one.
+     */
+    internal fun canScrollPage(direction: Int): Boolean {
+        val clientWidth = getClientWidth() ?: return false
+        if (scrollMode) return false
+        val page = (scrollX.toDouble() / clientWidth.toDouble()).roundToInt()
+        return if (direction > 0) page < numPages - 1 else page > 0
+    }
+
     internal fun updateCurrentItem() {
         val clientWidth = getClientWidth()
         if (!scrollMode && !mIsBeingDragged && clientWidth != null) {
