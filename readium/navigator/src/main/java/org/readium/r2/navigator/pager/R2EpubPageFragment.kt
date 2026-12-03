@@ -509,7 +509,8 @@ internal class R2EpubPageFragment : Fragment() {
         readingProgression: ReadingProgression,
         locator: Locator,
     ) {
-        if (locator.text.highlight != null) {
+        // cssSelector: an element target, e.g. an EPUB CFI link (the JS resolves it without text).
+        if (locator.text.highlight != null || locator.locations.otherLocations["cssSelector"] != null) {
             if (webView.scrollToLocator(locator)) {
                 return
             }

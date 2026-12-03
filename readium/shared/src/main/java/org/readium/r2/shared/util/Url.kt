@@ -400,7 +400,29 @@ public fun Url.toUri(): Uri =
     uri
 
 internal fun Url.toURI(): URI =
-    URI(toString())
+    toString().let { tryOrNull { URI(it) } ?: URI(it.escapeForURI()) }
+
+/**
+ * WebView leaves some characters raw in URLs (e.g. `|`, `^`, `{`, a second `#` or a lone `%` in
+ * a fragment) which [URI] rejects, crashing [Url.relativize] / [Url.resolve] on link taps.
+ */
+private fun String.escapeForURI(): String {
+    val s = this
+    var seenHash = false
+    return buildString {
+        for ((i, c) in s.withIndex()) {
+            val validEscape = c == '%' && i + 2 < s.length &&
+                Character.digit(s[i + 1], 16) >= 0 && Character.digit(s[i + 2], 16) >= 0
+            val illegal = when {
+                c == '%' -> !validEscape
+                c == '#' -> seenHash.also { seenHash = true }
+                c < ' ' || c == '\u007F' -> true
+                else -> c in " \"<>\\^`{|}[]"
+            }
+            if (illegal) append("%%%02X".format(c.code)) else append(c)
+        }
+    }
+}
 
 public fun URL.toUrl(): Url? =
     Url(toUri())
@@ -415,7 +437,20 @@ private fun URL.toUri(): Uri =
     Uri.parse(toString()).addFileAuthority()
 
 public fun URI.toUrl(): Url? =
-    Url(Uri.parse(toString()).addFileAuthority())
+    if (scheme == null) {
+        // Uri.parse takes the first ':' as the scheme separator, so a relative URL such as
+        // `package.opf#epubcfi(/6/8!/4@50:98)` would become an opaque absolute URL (=> null).
+        RelativeUrl(
+            Uri.Builder()
+                .encodedAuthority(rawAuthority)
+                .encodedPath(rawPath)
+                .encodedQuery(rawQuery)
+                .encodedFragment(rawFragment)
+                .build()
+        )
+    } else {
+        Url(Uri.parse(toString()).addFileAuthority())
+    }
 
 /**
  * [URL] and [URI] can return a file URL without the empty authority, which is invalid.

@@ -320,6 +320,34 @@ class UrlTest {
     }
 
     @Test
+    fun relativizeFragmentWithColon() {
+        // epub30-test-0140: `../package.opf#epubcfi(/6/8!/4/4/8@50:98)` crashed with "Required value was null".
+        val base = Url("https://readium/publication/")!!
+        val href = base.relativize(Url("https://readium/publication/package.opf#epubcfi(/6/8!/4/4/8@50:98)")!!)
+        assertIs<RelativeUrl>(href)
+        assertEquals("package.opf", href.path)
+        assertEquals("epubcfi(/6/8!/4/4/8@50:98)", href.fragment)
+        assertEquals(Url("package.opf")!!, href.removeFragment())
+        assertEquals(
+            Url("https://readium/publication/package.opf#epubcfi(/6/8!/4/4/8@50:98)")!!,
+            base.resolve(href)
+        )
+        assertEquals("x.xhtml?a=b:c", base.relativize(Url("https://readium/publication/x.xhtml?a=b:c")!!).toString())
+    }
+
+    @Test
+    fun relativizeRawWebViewCharacters() {
+        // WebView leaves these raw in fragments, java.net.URI rejects them.
+        val base = Url("https://readium/publication/")!!
+        for (raw in listOf("ch.xhtml#a|b", "ch.xhtml#a^b{c}", "ch.xhtml#50%", "ch.xhtml#a#b", "ch.xhtml#a[1]")) {
+            val url = Uri.parse("https://readium/publication/$raw").toAbsoluteUrl()!!
+            val href = base.relativize(url)
+            assertIs<RelativeUrl>(href, raw)
+            assertEquals(raw, "ch.xhtml", href.path)
+        }
+    }
+
+    @Test
     fun fromFile() {
         assertEquals(AbsoluteUrl(Uri.parse("file:///tmp/test.txt")), File("/tmp/test.txt").toUrl(isDirectory = false))
     }
