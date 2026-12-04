@@ -267,16 +267,18 @@ internal open class R2BasicWebView(context: Context, attrs: AttributeSet) : WebV
     }
 
     /**
-     * False when less than half a page is left to the right: content a few pixels wider
-     * than its last page (e.g. an absolutely positioned title page overflowing by the
-     * page margin) is not one more page. `readium.scrollRight()` would snap back to the
-     * current page and still report a move, so the next resource was never reached.
-     * LTR only: an RTL document scrolls from the other end.
+     * True when more than half a page is left to scroll in [direction] (-1 left, 1 right).
+     * Content a few pixels wider than its last page (e.g. an absolutely positioned title
+     * page overflowing by the page margin) is not one more page: `readium.scrollRight()`
+     * and `scrollLeft()` would snap back to the current page and still report a move, so
+     * the next resource was never reached. Offsets run from 0 at the left edge in both
+     * reading progressions, as [canScrollHorizontally] already assumes.
      */
-    private fun hasPageAhead(): Boolean {
-        if (listener?.readingProgression == ReadingProgression.RTL) return true
+    private fun hasPageToward(direction: Int): Boolean {
         val extent = computeHorizontalScrollExtent()
-        return computeHorizontalScrollRange() - computeHorizontalScrollOffset() - extent > extent / 2
+        val offset = computeHorizontalScrollOffset()
+        val left = if (direction < 0) offset else computeHorizontalScrollRange() - offset - extent
+        return left > extent / 2
     }
 
     open fun scrollRight(animated: Boolean = false) {
@@ -300,7 +302,7 @@ internal open class R2BasicWebView(context: Context, attrs: AttributeSet) : WebV
                 scrollMode ->
                     goRight(jump = true)
 
-                !this@R2BasicWebView.canScrollHorizontally(1) || !hasPageAhead() ->
+                !hasPageToward(1) ->
                     goRight(jump = false)
 
                 else ->
@@ -334,7 +336,7 @@ internal open class R2BasicWebView(context: Context, attrs: AttributeSet) : WebV
                 scrollMode ->
                     goLeft(jump = true)
 
-                !this@R2BasicWebView.canScrollHorizontally(-1) ->
+                !hasPageToward(-1) ->
                     goLeft(jump = false)
 
                 else ->
