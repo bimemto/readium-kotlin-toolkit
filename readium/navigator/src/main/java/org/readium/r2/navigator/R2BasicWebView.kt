@@ -266,6 +266,19 @@ internal open class R2BasicWebView(context: Context, attrs: AttributeSet) : WebV
         super.destroy()
     }
 
+    /**
+     * False when less than half a page is left to the right: content a few pixels wider
+     * than its last page (e.g. an absolutely positioned title page overflowing by the
+     * page margin) is not one more page. `readium.scrollRight()` would snap back to the
+     * current page and still report a move, so the next resource was never reached.
+     * LTR only: an RTL document scrolls from the other end.
+     */
+    private fun hasPageAhead(): Boolean {
+        if (listener?.readingProgression == ReadingProgression.RTL) return true
+        val extent = computeHorizontalScrollExtent()
+        return computeHorizontalScrollRange() - computeHorizontalScrollOffset() - extent > extent / 2
+    }
+
     open fun scrollRight(animated: Boolean = false) {
         uiScope.launch {
             val listener = listener ?: return@launch
@@ -287,7 +300,7 @@ internal open class R2BasicWebView(context: Context, attrs: AttributeSet) : WebV
                 scrollMode ->
                     goRight(jump = true)
 
-                !this@R2BasicWebView.canScrollHorizontally(1) ->
+                !this@R2BasicWebView.canScrollHorizontally(1) || !hasPageAhead() ->
                     goRight(jump = false)
 
                 else ->
